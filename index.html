@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1020">
+<title>Last Letter — Multiplayer Word Chain</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151e33;--line:#30405f;--text:#f5f7ff;--muted:#9eacc8;--accent:#8d80ff;--good:#5bdaa6;--bad:#ff788c;--gold:#ffd477}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 12% 0%,#27264c 0,transparent 43%),var(--bg);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--text)}
+main{width:min(960px,calc(100% - 30px));margin:30px auto 55px}.brand{display:flex;align-items:center;gap:12px;margin:0 0 22px}.logo{width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#aa92ff,#5e8cff);display:grid;place-items:center;font-size:23px}.brand h1{font-size:22px;margin:0;letter-spacing:-.5px}.brand p{margin:0;color:var(--muted);font-size:13px}
+.card{background:linear-gradient(155deg,#19243d,#111a2e);border:1px solid var(--line);border-radius:19px;padding:23px;box-shadow:0 17px 50px #0003;margin-bottom:16px}.hidden{display:none!important}.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:1.6px;color:#b0a6ff;font-weight:800;margin-bottom:7px}h2{margin:0 0 7px;font-size:25px;letter-spacing:-.7px}h3{margin:0 0 10px;font-size:16px}p{color:var(--muted);margin:5px 0 13px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}.field{display:flex;flex-direction:column;gap:7px;margin:12px 0}label{font-size:13px;color:#cbd4e8;font-weight:650}input,textarea{width:100%;background:#0d1528;color:var(--text);border:1px solid #39496b;border-radius:11px;padding:12px 13px;font:inherit;outline:none}input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px #8d80ff22}textarea{min-height:150px;resize:vertical}.hint{font-size:12px;color:var(--muted)}button{border:0;border-radius:11px;padding:12px 17px;background:linear-gradient(135deg,#9b89ff,#6e78f4);color:white;font:750 14px system-ui;cursor:pointer;transition:filter .12s,transform .12s;box-shadow:0 7px 20px #7166ff30}button:hover{filter:brightness(1.1);transform:translateY(-1px)}button:disabled{opacity:.48;cursor:not-allowed;transform:none}.secondary{background:#263451;box-shadow:none;border:1px solid #3c4c6d}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:15px}.status{font-size:13px;color:var(--muted);min-height:19px;margin-top:9px}.room-code{font:850 27px ui-monospace,monospace;letter-spacing:3px;color:var(--gold);background:#0c1426;border:1px dashed #64729a;padding:9px 15px;border-radius:12px;display:inline-block;user-select:all}.topline{display:flex;justify-content:space-between;align-items:flex-start;gap:15px;flex-wrap:wrap}.players{display:flex;flex-wrap:wrap;gap:9px;margin-top:11px}.player{background:#202d49;border:1px solid #354565;padding:8px 12px;border-radius:10px;font-size:13px}.life{color:var(--bad);letter-spacing:2px;font-size:13px}.game-layout{display:grid;grid-template-columns:1.35fr .85fr;gap:17px;margin-top:16px}.letter-box{text-align:center;background:linear-gradient(145deg,#292754,#1b2340);border:1px solid #55518c;border-radius:17px;padding:18px}.letter{font-size:65px;line-height:1.1;font-weight:900;color:#c8bfff;text-shadow:0 4px 24px #9b89ff55}.sub{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1.1px}.timer{font-size:35px;font-weight:900;font-variant-numeric:tabular-nums}.timer.low{color:var(--bad)}.players .current{border-color:#9b8aff;background:#302d56}.notice{padding:11px 13px;border-radius:11px;background:#1d2942;border:1px solid #364968;color:#cbd7ef;font-size:13px;margin-top:12px;min-height:44px}.notice.good{border-color:#286c59;color:#91edc6}.notice.bad{border-color:#874253;color:#ff9eac}.word-form{display:flex;gap:9px;margin-top:13px}.word-form input{flex:1;min-width:0}.word-form button{white-space:nowrap}.feed{display:flex;flex-direction:column;gap:8px;max-height:300px;overflow:auto}.feed-item{background:#0e172a;border:1px solid #273653;border-radius:10px;padding:9px 11px;font-size:13px}.feed-item strong{color:#c9c1ff}.feed-item.miss strong{color:#ff9eac}.pill{display:inline-block;background:#263452;border-radius:99px;padding:3px 9px;font-size:11px;color:#c9d5ee}.footer-note{font-size:12px;color:var(--muted);margin-top:18px}
+@media(max-width:700px){main{margin:18px auto}.card{padding:18px}.grid,.game-layout{grid-template-columns:1fr}.letter{font-size:54px}.word-form{flex-direction:column}.word-form button{width:100%}}
+</style>
+</head>
+<body>
+<main>
+<header class="brand"><div class="logo">↪</div><div><h1>Last Letter</h1><p>One word leads to the next. Don't break the chain.</p></div></header>
+<section id="lobby" class="card">
+ <div class="eyebrow">Multiplayer word game</div><h2>Start a word chain</h2><p>Create a room for your friends or join one with a four-digit code. Everyone needs a username.</p>
+ <div class="grid">
+  <div><h3>Create a room</h3>
+   <div class="field"><label for="hostName">Your username</label><input id="hostName" maxlength="18" placeholder="e.g. WordWizard" autocomplete="nickname"></div>
+   <div class="field"><label for="wordList">Allowed words — one per line</label><textarea id="wordList" spellcheck="false">apple
+elephant
+tiger
+river
+rocket
+table
+eagle
+engine
+earth
+house
+snake
+echo
+orange
+grape
+energy
+yellow
+window
+ocean
+night
+tree</textarea><span class="hint">One word per line (commas also work). Capitalization does not matter.</span></div>
+   <div class="field"><label for="seconds">Seconds per turn</label><input id="seconds" type="number" min="5" max="180" value="15"></div>
+   <button id="createBtn">Create room</button>
+  </div>
+  <div><h3>Join a room</h3>
+   <div class="field"><label for="joinName">Your username</label><input id="joinName" maxlength="18" placeholder="e.g. LetterLover" autocomplete="nickname"></div>
+   <div class="field"><label for="roomCodeInput">Four-digit room code</label><input id="roomCodeInput" inputmode="numeric" autocomplete="one-time-code" maxlength="4" pattern="[0-9]{4}" placeholder="1234"></div>
+   <button id="joinBtn" class="secondary">Join room</button>
+   <div class="notice">The host shares the room code. Everyone must keep this page open while playing.</div>
+  </div>
+ </div>
+ <div id="lobbyStatus" class="status" role="status" aria-live="polite"></div>
+ <div class="footer-note">Rooms use PeerJS signaling over the internet. A connection needs internet access and a browser that supports WebRTC.</div>
+</section>
+<section id="room" class="card hidden">
+ <div class="topline"><div><div class="eyebrow" id="roomMode">Room lobby</div><h2 id="roomTitle">Waiting for players</h2><p id="roomDescription">Share this code with friends.</p></div><div><div class="sub">Room code</div><div class="room-code" id="roomCode">----</div></div></div>
+ <h3 style="margin-top:22px">Players <span class="pill" id="playerCount">0</span></h3><div id="playerList" class="players"></div>
+ <div id="hostControls" class="actions"><button id="startBtn">Start game</button><button id="copyBtn" class="secondary">Copy room code</button></div>
+ <div id="guestControls" class="actions hidden"><button id="copyGuestBtn" class="secondary">Copy room code</button><span class="hint">Waiting for the host to start…</span></div>
+ <div id="roomStatus" class="status" role="status" aria-live="polite"></div>
+</section>
+<section id="game" class="card hidden">
+ <div class="topline"><div><div class="eyebrow">The chain is live</div><h2 id="gameHeading">Your turn?</h2><p id="gameMessage">Use a word from the host's list.</p></div><div style="text-align:right"><div class="sub">Time remaining</div><div id="timer" class="timer">--</div></div></div>
+ <div class="game-layout"><div>
+  <div class="letter-box"><div class="sub">Your word must start with</div><div class="letter" id="requiredLetter">A</div><div class="sub" id="lastWordLabel">First word</div></div>
+  <div id="turnNotice" class="notice" role="status" aria-live="polite">Waiting for your turn.</div>
+  <form id="wordForm" class="word-form"><input id="wordInput" maxlength="50" placeholder="Type your word…" autocomplete="off" disabled><button id="submitWord" type="submit" disabled>Play word</button></form>
+ </div><div><h3>Players & lives</h3><div id="gamePlayers" class="players"></div><h3 style="margin-top:19px">Word chain</h3><div id="feed" class="feed"></div></div></div>
+ <div class="actions"><button id="leaveBtn" class="secondary">Leave room</button></div>
+</section>
+<section id="finished" class="card hidden"><div class="eyebrow">Game over</div><h2 id="winnerTitle">Game finished</h2><p id="winnerMessage"></p><button id="backBtn">Back to lobby</button></section>
+</main>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const hide = id => $(id).classList.add('hidden');
+const show = id => $(id).classList.remove('hidden');
+const setStatus = (id, message) => { $(id).textContent = message || ''; };
+const cleanName = value => (value || '').trim().replace(/\s+/g, ' ').slice(0, 18) || 'Player';
+const normalize = value => (value || '').trim().toLocaleLowerCase();
+const alphaChars = value => (value.match(/[a-z]/gi) || []).map(ch => ch.toLocaleUpperCase());
+const randomItem = array => array[Math.floor(Math.random() * array.length)];
+let peer = null, hostConn = null, isHost = false, myId = '', myName = '', roomId = '';
+let players = [], allowedWords = new Set(), game = null, connections = new Map();
+let hostDeadline = 0, localDeadline = 0, hostTimeout = null, uiTimer = null;
+let activeTurnVersion = -1, pendingSubmission = false, feedback = null, feedbackTimer = null;
+let pendingJoinResolve = null, pendingJoinReject = null, isJoined = false;
+
+function openPeer(id) {
+ return new Promise((resolve, reject) => {
+  let instance, settled = false, opened = false;
+  const timeout = setTimeout(() => {
+   if (settled || opened) return;
+   settled = true; try { instance.destroy(); } catch (_) {}
+   reject(new Error('The PeerJS signaling server did not respond. Please try again.'));
+  }, 15000);
+  try { instance = id ? new Peer(id, {debug: 0}) : new Peer({debug: 0}); }
+  catch (error) { clearTimeout(timeout); reject(error); return; }
+  instance.on('open', () => { opened = true; if (!settled) { settled = true; clearTimeout(timeout); resolve(instance); } });
+  instance.on('error', error => {
+   if (!opened && !settled) { settled = true; clearTimeout(timeout); try { instance.destroy(); } catch (_) {} reject(error); }
+   else { console.warn('PeerJS connection issue:', error); if (isJoined) setStatus(isHost ? 'roomStatus' : 'lobbyStatus', 'Connection issue: ' + (error.message || error.type || 'network error')); }
+  });
+ });
+}
+function randomRoomCode() { return String(1000 + Math.floor(Math.random() * 9000)); }
+function currentPlayer() { return game && players[game.turn] ? players[game.turn] : null; }
+function activePlayers() { return players.filter(player => player.active && player.connected !== false); }
+function publicState() {
+ return {phase:game?game.phase:'lobby',players:players.map(player=>({...player})),seconds:game?game.seconds:(Number($('seconds').value)||15),turn:game?game.turn:0,turnVersion:game?game.turnVersion:0,letter:game?game.letter:'',lastWord:game?game.lastWord:'',used:game?game.used.slice():[],feed:game?game.feed.slice(0,40):[],winner:game?game.winner:null,timeLeftMs:game&&game.phase==='playing'?Math.max(0,hostDeadline-Date.now()):0};
+}
+function sendToAll(message) {
+ for (const [id, connection] of connections) if (connection && connection.open) { try { connection.send(message); } catch (error) { console.warn('Could not send to', id, error); } }
+}
+function showFeedback(message, ok) {
+ feedback = {message,ok,until:Date.now()+3500}; renderNotice();
+ if (feedbackTimer) clearTimeout(feedbackTimer);
+ feedbackTimer = setTimeout(() => { feedback=null; renderNotice(); },3550);
+}
+function tellPlayer(playerId, message, ok=false) {
+ const response={type:'validation',message,ok};
+ if (playerId===myId) showFeedback(message,ok);
+ else { const connection=connections.get(playerId); if(connection&&connection.open){try{connection.send(response);}catch(error){console.warn('Could not send validation response',error);}} }
+}
+function drawPlayers(targetId, withLives=false) {
+ const container=$(targetId); container.replaceChildren();
+ players.forEach(player=>{
+  const item=document.createElement('div');
+  item.className='player'+(game&&game.phase==='playing'&&currentPlayer()?.id===player.id?' current':'');
+  const name=document.createElement('div');
+  name.textContent=player.name+(player.id===myId?' (you)':'')+(player.connected===false?' · disconnected':''); item.appendChild(name);
+  if(withLives){const lives=document.createElement('div');lives.className='life';const count=Math.max(0,Math.min(3,player.lives||0));lives.textContent='♥'.repeat(count)+'♡'.repeat(3-count);item.appendChild(lives);}
+  container.appendChild(item);
+ });
+ $('playerCount').textContent=String(players.length);
+}
+function drawFeed() {
+ const feed=$('feed'); feed.replaceChildren();
+ (game.feed||[]).slice(-40).reverse().forEach(entry=>{
+  const item=document.createElement('div');item.className='feed-item'+(entry.kind==='miss'?' miss':'');
+  const strong=document.createElement('strong');strong.textContent=entry.name+' ';
+  const detail=document.createElement('span');detail.textContent=entry.text;item.append(strong,detail);feed.appendChild(item);
+ });
+}
+function renderNotice() {
+ if(feedback&&feedback.until>Date.now()){$('turnNotice').textContent=feedback.message;$('turnNotice').className='notice '+(feedback.ok?'good':'bad');return;}
+ if(!game||game.phase!=='playing')return;
+ const player=currentPlayer(),mine=player&&player.id===myId;
+ $('turnNotice').textContent=mine?'Your turn. You have '+game.seconds+' seconds and three lives.':'Waiting for '+(player?player.name:'the next player')+'…';
+ $('turnNotice').className='notice'+(mine?' good':'');
+}
+function renderTimer() {
+ if(!game||game.phase!=='playing')return;
+ const deadline=isHost?hostDeadline:localDeadline;
+ const left=deadline?Math.max(0,Math.ceil((deadline-Date.now())/1000)):game.seconds;
+ $('timer').textContent=left+'s';$('timer').classList.toggle('low',left<=5);
+ if(feedback&&feedback.until<=Date.now()){feedback=null;renderNotice();}
+}
+function renderGame() {
+ if(!game||game.phase!=='playing')return;
+ hide('lobby');hide('room');hide('finished');show('game');
+ const player=currentPlayer(),mine=player&&player.id===myId;
+ $('gameHeading').textContent=mine?'Your turn!':(player?player.name+"'s turn":'Game');
+ $('gameMessage').textContent=mine?'Choose a word from the host’s list that starts with '+game.letter+'.':'Waiting for '+(player?player.name:'the next player')+' to play…';
+ $('requiredLetter').textContent=game.letter||'—';
+ $('lastWordLabel').textContent=game.lastWord?'After “'+game.lastWord+'”':'First word — any listed word';
+ $('wordInput').disabled=!mine||pendingSubmission;$('submitWord').disabled=!mine||pendingSubmission;
+ if(!mine)$('wordInput').value='';
+ drawPlayers('gamePlayers',true);drawFeed();renderNotice();renderTimer();
+}
+function renderRoom() {
+ show('room');hide('lobby');hide('game');hide('finished');$('roomCode').textContent=roomId;
+ $('roomMode').textContent=isHost?'You are the host':'Joined room';
+ $('roomTitle').textContent=isHost?'Your room is ready':'You are in the room';
+ $('roomDescription').textContent=isHost?'Share this four-digit code with your friends.':'You are connected. Wait for the host to start.';
+ if(isHost){show('hostControls');hide('guestControls');}else{hide('hostControls');show('guestControls');}
+ drawPlayers('playerList');
+}
+function renderFinished() {
+ hide('lobby');hide('room');hide('game');show('finished');
+ $('winnerTitle').textContent=game&&game.winner?game.winner+' wins!':'No winner this time';
+ $('winnerMessage').textContent=game&&game.winner?game.winner+' outlasted everyone and won the word chain.':'Everyone ran out of lives.';
+}
+function renderHostState() { if(!game)return;if(game.phase==='playing')renderGame();else if(game.phase==='finished')renderFinished();else renderRoom(); }
+function broadcastSnapshot() { sendToAll({type:'snapshot',state:publicState()});renderHostState(); }
+function broadcastLobby() { sendToAll({type:'lobby',state:publicState()});renderRoom(); }
+function startTurnClock() {
+ if(hostTimeout)clearTimeout(hostTimeout);
+ game.turnVersion=(game.turnVersion||0)+1;hostDeadline=Date.now()+game.seconds*1000;localDeadline=hostDeadline;
+ const version=game.turnVersion;
+ const expire=()=>{
+  if(!game||game.phase!=='playing'||game.turnVersion!==version)return;
+  const remaining=hostDeadline-Date.now();
+  if(remaining>0){hostTimeout=setTimeout(expire,remaining+5);return;}
+  handleTimeout(version);
+ };
+ hostTimeout=setTimeout(expire,game.seconds*1000+5);
+}
+function chooseNextTurn() {
+ if(activePlayers().length<=1){finishGame();return;}
+ let next=game.turn;
+ for(let count=0;count<players.length;count++){next=(next+1)%players.length;if(players[next].active&&players[next].connected!==false)break;}
+ game.turn=next;startTurnClock();broadcastSnapshot();
+}
+function finishGame() {
+ if(!game||game.phase!=='playing')return;
+ if(hostTimeout)clearTimeout(hostTimeout);hostTimeout=null;game.phase='finished';
+ const survivors=activePlayers();game.winner=survivors.length===1?survivors[0].name:null;broadcastSnapshot();
+}
+function handleTimeout(version) {
+ if(!game||game.phase!=='playing'||game.turnVersion!==version)return;
+ const player=currentPlayer();if(!player)return;
+ player.lives=Math.max(0,(player.lives||0)-1);game.feed.push({name:player.name,text:'ran out of time',kind:'miss'});
+ if(player.lives<=0){player.active=false;game.feed.push({name:player.name,text:'is out of lives',kind:'miss'});}
+ chooseNextTurn();
+}
+function validateAndPlay(playerId,rawWord) {
+ if(!game||game.phase!=='playing')return;
+ const player=currentPlayer();
+ if(!player||player.id!==playerId){tellPlayer(playerId,'It is not your turn yet.',false);return;}
+ if(Date.now()>=hostDeadline){handleTimeout(game.turnVersion);tellPlayer(playerId,'Time ran out. Your turn has ended.',false);return;}
+ const word=(rawWord||'').trim(),key=normalize(word),letters=alphaChars(word);
+ if(!word||!letters.length){tellPlayer(playerId,'Enter a valid word.',false);return;}
+ if(!allowedWords.has(key)){tellPlayer(playerId,'“'+word+'” is not in the host’s word list.',false);return;}
+ if(letters[0]!==game.letter){tellPlayer(playerId,'Your word must start with '+game.letter+'.',false);return;}
+ if(game.used.includes(key)){tellPlayer(playerId,'That word has already been used.',false);return;}
+ game.used.push(key);game.feed.push({name:player.name,text:word,kind:'word'});game.lastWord=word;game.letter=letters[letters.length-1];
+ if(playerId===myId)$('wordInput').value='';
+ tellPlayer(playerId,'Accepted! “'+word+'” is in the chain.',true);chooseNextTurn();
+}
+function beginGame() {
+ if(!isHost||!game||game.phase!=='lobby')return;
+ if(players.length<2){setStatus('roomStatus','You need at least two players to start.');return;}
+ if(allowedWords.size<2){setStatus('roomStatus','Add at least two valid words to the word list.');return;}
+ players.forEach(player=>{player.lives=3;player.active=true;player.connected=true;});
+ const startingLetters=[...new Set([...allowedWords].map(word=>alphaChars(word)[0]).filter(Boolean))];
+ if(!startingLetters.length){setStatus('roomStatus','The word list needs words containing A–Z letters.');return;}
+ const firstLetter=randomItem(startingLetters);
+ game={phase:'playing',seconds:game.seconds,turn:0,turnVersion:0,letter:firstLetter,lastWord:'',used:[],feed:[],winner:null};
+ startTurnClock();broadcastSnapshot();
+}
+function hostHandleMessage(connection,message) {
+ if(!message||typeof message!=='object')return;
+ if(message.type==='join'){
+  if(!game||game.phase!=='lobby'){connection.send({type:'error',message:'This game has already started.'});return;}
+  if(players.some(player=>player.id===connection.peer))return;
+  if(players.length>=12){connection.send({type:'error',message:'This room is full (12 players maximum).'});return;}
+  const name=cleanName(message.name);
+  if(players.some(player=>player.name.toLocaleLowerCase()===name.toLocaleLowerCase())){connection.send({type:'error',message:'That username is already taken. Choose another one.'});return;}
+  players.push({id:connection.peer,name,lives:3,active:true,connected:true});
+  connection.send({type:'joined',state:publicState()});setStatus('roomStatus',name+' joined the room.');broadcastLobby();
+ }
+ if(message.type==='word'&&game&&game.phase==='playing'&&typeof message.word==='string')validateAndPlay(connection.peer,message.word.slice(0,50));
+}
+function handleDisconnect(playerId) {
+ connections.delete(playerId);if(!game)return;
+ const index=players.findIndex(player=>player.id===playerId);if(index<0)return;
+ if(game.phase==='lobby'){players.splice(index,1);broadcastLobby();return;}
+ if(game.phase!=='playing')return;
+ const player=players[index];player.connected=false;player.active=false;player.lives=0;
+ game.feed.push({name:player.name,text:'disconnected and left the game',kind:'miss'});
+ if(game.turn===index)chooseNextTurn();else if(activePlayers().length<=1)finishGame();else broadcastSnapshot();
+}
+function attachHostConnection(connection) {
+ connections.set(connection.peer,connection);
+ connection.on('data',message=>hostHandleMessage(connection,message));
+ connection.on('close',()=>handleDisconnect(connection.peer));
+ connection.on('error',error=>console.warn('Player connection error:',error));
+}
+function createRoom() {
+ if(typeof Peer==='undefined'){setStatus('lobbyStatus','PeerJS could not load. Check your internet connection and reload.');return;}
+ const name=cleanName($('hostName').value);
+ const rawWords=$('wordList').value.split(/[\n,]+/).map(item=>normalize(item)).filter(item=>item&&alphaChars(item).length);
+ const seconds=Math.max(5,Math.min(180,parseInt($('seconds').value,10)||15));allowedWords=new Set(rawWords);
+ if(allowedWords.size<2){setStatus('lobbyStatus','Please enter at least two different words containing letters.');return;}
+ $('createBtn').disabled=true;setStatus('lobbyStatus','Creating a four-digit room code…');
+ (async()=>{
+  const tried=new Set();let lastError=null;
+  for(let attempt=0;attempt<24;attempt++){
+   let code=randomRoomCode();while(tried.has(code))code=randomRoomCode();tried.add(code);
+   try{
+    peer=await openPeer(code);roomId=code;myId=peer.id;myName=name;isHost=true;
+    players=[{id:myId,name:myName,lives:3,active:true,connected:true}];
+    game={phase:'lobby',seconds,turn:0,turnVersion:0,letter:'',lastWord:'',used:[],feed:[],winner:null};
+    peer.on('connection',attachHostConnection);
+    peer.on('disconnected',()=>setStatus('roomStatus','The signaling connection was interrupted. Existing direct connections may continue, but new players may not be able to join.'));
+    isJoined=true;renderRoom();setStatus('roomStatus','Room created. Share the four-digit code with your friends.');return;
+   }catch(error){lastError=error;if(error&&error.type==='unavailable-id')continue;break;}
+  }
+  setStatus('lobbyStatus',lastError&&lastError.type==='unavailable-id'?'Could not find a free four-digit code. Please try again.':(lastError&&lastError.message?lastError.message:'Could not create a room. Please try again.'));
+ })().finally(()=>$('createBtn').disabled=false);
+}
+function applyClientState(nextState) {
+ if(!nextState)return;
+ game=nextState;players=Array.isArray(nextState.players)?nextState.players:[];
+ if(game.phase==='playing'){
+  if(activeTurnVersion!==game.turnVersion){activeTurnVersion=game.turnVersion;localDeadline=Date.now()+Math.max(0,Number(game.timeLeftMs)||game.seconds*1000);}
+  else if(!localDeadline)localDeadline=Date.now()+game.seconds*1000;
+  renderGame();
+ }else if(game.phase==='finished')renderFinished();else renderRoom();
+}
+function clientMessage(message) {
+ if(!message||typeof message!=='object')return;
+ if(message.type==='error'){
+  if(pendingJoinReject){const reject=pendingJoinReject;pendingJoinReject=null;pendingJoinResolve=null;reject(new Error(message.message||'Could not join that room.'));}
+  else showFeedback(message.message||'The host rejected the request.',false);
+  return;
+ }
+ if(message.type==='joined'){
+  isJoined=true;applyClientState(message.state);renderRoom();setStatus('roomStatus','Connected. Waiting for the host to start…');
+  if(pendingJoinResolve){const resolve=pendingJoinResolve;pendingJoinResolve=null;pendingJoinReject=null;resolve();}return;
+ }
+ if(message.type==='lobby'||message.type==='snapshot'){applyClientState(message.state);return;}
+ if(message.type==='validation'){
+  pendingSubmission=false;if(message.ok)$('wordInput').value='';showFeedback(message.message||(message.ok?'Accepted!':'Word rejected.'),!!message.ok);
+  if(game&&game.phase==='playing')renderGame();
+ }
+}
+async function joinRoom() {
+ if(typeof Peer==='undefined'){setStatus('lobbyStatus','PeerJS could not load. Check your internet connection and reload.');return;}
+ const code=$('roomCodeInput').value.trim(),name=cleanName($('joinName').value);
+ if(!/^\d{4}$/.test(code)){setStatus('lobbyStatus','Enter a valid four-digit room code.');return;}
+ $('joinBtn').disabled=true;setStatus('lobbyStatus','Connecting to room '+code+'…');
+ try{
+  peer=await openPeer();myId=peer.id;myName=name;roomId=code;isHost=false;hostConn=peer.connect(code,{reliable:true});
+  await new Promise((resolve,reject)=>{
+   let settled=false;
+   const timeout=setTimeout(()=>{if(!settled){settled=true;reject(new Error('No response from that room. Check the code and try again.'));}},15000);
+   pendingJoinResolve=()=>{if(settled)return;settled=true;clearTimeout(timeout);resolve();};
+   pendingJoinReject=error=>{if(settled)return;settled=true;clearTimeout(timeout);reject(error);};
+   hostConn.on('data',clientMessage);
+   hostConn.on('open',()=>{try{hostConn.send({type:'join',name:myName});}catch(_){pendingJoinReject(new Error('Could not send the join request.'));}});
+   hostConn.on('error',()=>{if(!settled)pendingJoinReject(new Error('Could not connect to the host. Check the room code.'));});
+   hostConn.on('close',()=>{
+    if(!settled)pendingJoinReject(new Error('The host closed the connection.'));
+    else if(isJoined){setStatus('roomStatus','The host disconnected. Return to the lobby to reconnect.');hide('game');hide('room');show('lobby');}
+   });
+  });
+ }catch(error){setStatus('lobbyStatus',error.message||'Could not join the room.');if(peer){try{peer.destroy();}catch(_){}}peer=null;}
+ finally{$('joinBtn').disabled=false;}
+}
+function submitWord(word) {
+ if(!game||game.phase!=='playing')return;
+ const player=currentPlayer();if(!player||player.id!==myId){showFeedback('It is not your turn yet.',false);return;}
+ if(!word.trim()){showFeedback('Enter a word first.',false);return;}
+ if(isHost)validateAndPlay(myId,word);
+ else if(hostConn&&hostConn.open){
+  pendingSubmission=true;$('submitWord').disabled=true;$('wordInput').disabled=true;showFeedback('Checking your word…',true);
+  try{hostConn.send({type:'word',word:word.slice(0,50)});}
+  catch(_){pendingSubmission=false;renderGame();showFeedback('Could not send your word. Check your connection and try again.',false);}
+ }
+ else showFeedback('You are disconnected from the host.',false);
+}
+function leaveRoom() {
+ if(uiTimer)clearInterval(uiTimer);if(hostTimeout)clearTimeout(hostTimeout);if(peer){try{peer.destroy();}catch(_){}}location.reload();
+}
+function copyRoomCode() {
+ if(!roomId)return;
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(roomId).then(()=>setStatus('roomStatus','Room code copied!')).catch(()=>setStatus('roomStatus','Select the room code above and copy it.'));
+ else setStatus('roomStatus','Select the room code above and copy it.');
+}
+$('createBtn').addEventListener('click',createRoom);
+$('joinBtn').addEventListener('click',joinRoom);
+$('roomCodeInput').addEventListener('input',event=>{event.target.value=event.target.value.replace(/\D/g,'').slice(0,4);});
+$('startBtn').addEventListener('click',beginGame);
+$('copyBtn').addEventListener('click',copyRoomCode);
+$('copyGuestBtn').addEventListener('click',copyRoomCode);
+$('wordForm').addEventListener('submit',event=>{event.preventDefault();submitWord($('wordInput').value);});
+$('leaveBtn').addEventListener('click',leaveRoom);
+$('backBtn').addEventListener('click',leaveRoom);
+window.addEventListener('beforeunload',()=>{if(peer)peer.destroy();});
+uiTimer=setInterval(()=>{if(game&&game.phase==='playing')renderTimer();},200);
+})();
+</script>
+</body>
+</html>
